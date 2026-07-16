@@ -51,6 +51,19 @@ async function addDirectItem(req, res, next) {
   }
 }
 
+async function addMultipleDirectItems(req, res, next) {
+  try {
+    const cart = await cartsService.addMultipleDirectItems({
+      userId: req.user.id,
+      storeId: req.body.storeId,
+      items: req.body.items // [{ productId, quantity, unitPrice }]
+    });
+    res.status(200).json(cart);
+  } catch (error) {
+    next(error);
+  }
+}
+
 async function updateItem(req, res, next) {
   try {
     const cart = await cartsService.updateItem(req.params.id, req.params.productId, req.body, req.user);
@@ -92,6 +105,7 @@ module.exports = {
   getCartById,
   addItem,
   addDirectItem,
+  addMultipleDirectItems,
   updateItem,
   removeItem,
   applyCoupon,

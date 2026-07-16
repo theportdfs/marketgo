@@ -2,13 +2,18 @@ const User = require('./User');
 const Product = require('./Product');
 const Store = require('./Store');
 const Coupon = require('./Coupon');
+
 const Cart = require('./Cart');
 const CartItem = require('./CartItem');
 const Order = require('./Order');
+const Banner = require('./Banner');
 const OrderItem = require('./OrderItem');
 const Review = require('./Review');
 const StoreProduct = require('./StoreProduct');
 const ProductBatch = require('./ProductBatch');
+const StoreBundle = require('./StoreBundle');
+const StoreBundleItem = require('./StoreBundleItem');
+const StoreGlobalBundleParticipation = require('./StoreGlobalBundleParticipation');
 
 User.hasMany(Order, { foreignKey: 'user_id', as: 'orders' });
 Order.belongsTo(User, { foreignKey: 'user_id', as: 'user' });
@@ -73,6 +78,21 @@ CartItem.belongsTo(Cart, { foreignKey: 'cart_id', as: 'cart' });
 Review.belongsTo(Order, { foreignKey: 'order_id', as: 'order' });
 Order.hasMany(Review, { foreignKey: 'order_id', as: 'reviews' });
 
+Store.hasMany(StoreBundle, { foreignKey: 'store_id', as: 'bundles' });
+StoreBundle.belongsTo(Store, { foreignKey: 'store_id', as: 'store' });
+
+StoreBundle.hasMany(StoreBundleItem, { foreignKey: 'bundle_id', as: 'items' });
+StoreBundleItem.belongsTo(StoreBundle, { foreignKey: 'bundle_id', as: 'bundle' });
+
+StoreBundleItem.belongsTo(Product, { foreignKey: 'product_id', as: 'product' });
+Product.hasMany(StoreBundleItem, { foreignKey: 'product_id', as: 'bundleItems' });
+
+Store.hasMany(StoreGlobalBundleParticipation, { foreignKey: 'store_id', as: 'globalBundleParticipations' });
+StoreGlobalBundleParticipation.belongsTo(Store, { foreignKey: 'store_id', as: 'store' });
+
+StoreBundle.hasMany(StoreGlobalBundleParticipation, { foreignKey: 'bundle_id', as: 'participations' });
+StoreGlobalBundleParticipation.belongsTo(StoreBundle, { foreignKey: 'bundle_id', as: 'bundle' });
+
 module.exports = {
   User,
   Product,
@@ -84,5 +104,9 @@ module.exports = {
   OrderItem,
   Review,
   StoreProduct,
-  ProductBatch
+  ProductBatch,
+  Banner,
+  StoreBundle,
+  StoreBundleItem,
+  StoreGlobalBundleParticipation
 };

@@ -1,0 +1,40 @@
+const Joi = require('joi');
+
+const createStoreSchema = Joi.object({
+  name: Joi.string().trim().min(3).max(100).required(),
+  address: Joi.string().trim().min(5).max(255).required(),
+  phone: Joi.string().trim().max(20).optional().allow('', null),
+  email: Joi.string().email().optional().allow('', null),
+  latitude: Joi.number().optional().allow(null),
+  longitude: Joi.number().optional().allow(null),
+  isActive: Joi.boolean().optional(),
+  hasDelivery: Joi.boolean().optional()
+});
+
+const updateStoreSchema = Joi.object({
+  name: Joi.string().trim().min(3).max(100).optional(),
+  address: Joi.string().trim().min(5).max(255).optional(),
+  phone: Joi.string().trim().max(20).optional().allow('', null),
+  email: Joi.string().email().optional().allow('', null),
+  latitude: Joi.number().optional().allow(null),
+  longitude: Joi.number().optional().allow(null),
+  isActive: Joi.boolean().optional(),
+  hasDelivery: Joi.boolean().optional()
+});
+
+const updateStoreStatusSchema = Joi.object({
+  isActive: Joi.boolean().required()
+});
+
+const nearbyStoresSchema = Joi.object({
+  latitude: Joi.number().required(),
+  longitude: Joi.number().required(),
+  radiusKm: Joi.number().positive().optional().default(10)
+});
+
+module.exports = {
+  createStoreSchema,
+  updateStoreSchema,
+  updateStoreStatusSchema,
+  nearbyStoresSchema
+};

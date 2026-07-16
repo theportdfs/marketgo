@@ -10,6 +10,16 @@ async function listMaster(req, res, next) {
   }
 }
 
+async function listPublicMaster(req, res, next) {
+  try {
+    // For now, it returns the same master catalog.
+    const result = await catalogService.listMaster();
+    res.json(result);
+  } catch (error) {
+    next(error);
+  }
+}
+
 async function createMaster(req, res, next) {
   try {
     const result = await catalogService.createMaster(req.body);
@@ -102,6 +112,15 @@ async function getExpiringBatches(req, res, next) {
   }
 }
 
+async function getLowStockAlerts(req, res, next) {
+  try {
+    const result = await catalogService.getLowStockAlerts(req.user.id);
+    res.json(result);
+  } catch (error) {
+    next(error);
+  }
+}
+
 async function setBatchSale(req, res, next) {
   try {
     const { salePrice } = req.body;
@@ -123,6 +142,7 @@ async function importCatalog(req, res, next) {
 
 module.exports = {
   listMaster,
+  listPublicMaster,
   createMaster,
   createCustomProduct,
   updateMaster,
@@ -133,6 +153,7 @@ module.exports = {
   removeStoreProduct,
   addBatch,
   getExpiringBatches,
+  getLowStockAlerts,
   setBatchSale,
   importCatalog
 };

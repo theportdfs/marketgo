@@ -1,5 +1,6 @@
 const cartsRepository = require('./carts.repository');
 const paymentsService = require('../payments/payments.service');
+const socketService = require('../../shared/services/socket.service');
 
 async function getActiveCart(payload) {
   if (!payload || !payload.userId) {
@@ -30,6 +31,26 @@ async function addDirectItem(payload) {
 
   // 2. Agregar el item usando el repositorio (pasando un currentUser simulado para validación)
   return cartsRepository.addItem(cart.id, payload, { id: payload.userId, role: 'customer' });
+}
+
+async function addMultipleDirectItems(payload) {
+  if (!payload || !payload.userId || !payload.storeId || !payload.items || !Array.isArray(payload.items)) {
+    throw new Error('Faltan datos requeridos para agregar múltiples items');
+  }
+
+  const cart = await cartsRepository.createOrGetCart({
+    userId: payload.userId,
+    storeId: payload.storeId
+  });
+
+  const currentUser = { id: payload.userId, role: 'customer' };
+  
+  // Could optimize by doing bulkAdd in repository, but for now loop is fine
+  for (const item of payload.items) {
+    await cartsRepository.addItem(cart.id, item, currentUser);
+  }
+
+  return cartsRepository.getCartById(cart.id, currentUser);
 }
 
 async function updateItem(cartId, productId, payload, currentUser) {
@@ -67,7 +88,12 @@ async function checkout(cartId, payload, currentUser) {
   // Inject payment data into payload for the repository
   payload.paymentStatus = paymentStatus;
 
-  return cartsRepository.checkout(cartId, payload, currentUser);
+  const order = await cartsRepository.checkout(cartId, payload, currentUser);
+
+  // Emitir evento de socket para el merchant
+  socketService.emitNewOrder(cart.storeId, order);
+
+  return order;
 }
 
 module.exports = {
@@ -75,6 +101,7 @@ module.exports = {
   getCartById,
   addItem,
   addDirectItem,
+  addMultipleDirectItems,
   updateItem,
   removeItem,
   applyCoupon,

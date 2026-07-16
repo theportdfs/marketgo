@@ -29,6 +29,15 @@ async function getCustomerOrders(req, res, next) {
   }
 }
 
+async function getActiveCustomerOrder(req, res, next) {
+  try {
+    const order = await ordersService.getActiveCustomerOrder(req.user.id);
+    res.json(order || null);
+  } catch (error) {
+    next(error);
+  }
+}
+
 async function updateOrderStatus(req, res, next) {
   try {
     // req.user.id is the merchant ID
@@ -53,6 +62,7 @@ module.exports = {
   createOrder,
   getStoreOrders,
   getCustomerOrders,
+  getActiveCustomerOrder,
   updateOrderStatus,
   getStoreStats
 };

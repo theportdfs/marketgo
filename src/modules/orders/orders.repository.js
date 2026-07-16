@@ -102,13 +102,27 @@ async function create(payload, options = {}) {
       await transaction.commit();
     }
 
-    return Order.findByPk(order.id, {
+    const completeOrder = await Order.findByPk(order.id, {
       include: [
         { model: OrderItem, as: 'items' },
         { model: require('../../database/models').Store, as: 'store' }
       ],
       transaction
     });
+
+    if (socketService.emitNewOrder && payload.storeId) {
+      // Emit the new order after it's committed
+      // Note: emitNewOrder requires order to be committed, so we might want to do it after commit if useOwnTransaction is true
+      if (useOwnTransaction) {
+        socketService.emitNewOrder(payload.storeId, completeOrder);
+      } else {
+        // If passing transaction, we trust the caller to commit shortly, 
+        // but for safety we can just emit it now.
+        socketService.emitNewOrder(payload.storeId, completeOrder);
+      }
+    }
+
+    return completeOrder;
   } catch (error) {
     if (useOwnTransaction) {
       await transaction.rollback();
@@ -134,6 +148,27 @@ async function getStoreOrders(storeId) {
 async function getCustomerOrders(userId) {
   return Order.findAll({
     where: { userId },
+    include: [
+      { 
+        model: OrderItem, 
+        as: 'items',
+        include: [{ model: require('../../database/models').Product, as: 'product' }]
+      },
+      { model: require('../../database/models').Store, as: 'store' }
+    ],
+    order: [['createdAt', 'DESC']]
+  });
+}
+
+async function getActiveCustomerOrder(userId) {
+  const { Op } = require('sequelize');
+  return Order.findOne({
+    where: { 
+      userId,
+      status: {
+        [Op.in]: ['pending', 'confirmed', 'preparing', 'ready_for_pickup', 'out_for_delivery']
+      }
+    },
     include: [
       { 
         model: OrderItem, 
@@ -207,6 +242,7 @@ module.exports = {
   create,
   getStoreOrders,
   getCustomerOrders,
+  getActiveCustomerOrder,
   updateOrderStatus,
   getStoreStats
 };

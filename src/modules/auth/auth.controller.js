@@ -33,6 +33,24 @@ async function login(req, res, next) {
   }
 }
 
+async function confirm(req, res, next) {
+  try {
+    const result = await authService.confirmRegistration(req.body);
+    res.json(result);
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function resend(req, res, next) {
+  try {
+    const result = await authService.resendCode(req.body);
+    res.json(result);
+  } catch (error) {
+    next(error);
+  }
+}
+
 function me(req, res) {
   res.json({
     user: {
@@ -47,5 +65,7 @@ module.exports = {
   register,
   createMerchant,
   login,
+  confirm,
+  resend,
   me
 };

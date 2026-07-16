@@ -85,6 +85,20 @@ async function getExpiringBatches(storeId, daysThreshold) {
   });
 }
 
+async function getLowStockAlerts(storeId, lowStockThreshold) {
+  return StoreProduct.findAll({
+    where: {
+      storeId,
+      stock: {
+        [Op.lte]: lowStockThreshold
+      },
+      isActive: true
+    },
+    include: [{ model: Product, as: 'product' }],
+    order: [['stock', 'ASC']]
+  });
+}
+
 async function setBatchSale(batchId, storeId, salePrice) {
   const batch = await ProductBatch.findByPk(batchId, {
     include: [{ model: StoreProduct, as: 'storeProduct', where: { storeId } }]
@@ -113,6 +127,7 @@ module.exports = {
   removeStoreProduct,
   addBatch,
   getExpiringBatches,
+  getLowStockAlerts,
   setBatchSale,
   bulkUpsert
 };

@@ -69,6 +69,18 @@ Store.init(
       type: DataTypes.BOOLEAN,
       allowNull: false,
       defaultValue: true
+    },
+    hasDelivery: {
+      field: 'has_delivery',
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: false
+    },
+    lowStockThreshold: {
+      field: 'low_stock_threshold',
+      type: DataTypes.INTEGER,
+      allowNull: false,
+      defaultValue: 5
     }
   },
   {

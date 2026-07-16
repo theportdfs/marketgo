@@ -18,6 +18,11 @@ Product.init(
       type: DataTypes.TEXT,
       allowNull: true
     },
+    category: {
+      type: DataTypes.STRING(100),
+      allowNull: true,
+      defaultValue: 'General'
+    },
     imageUrl: {
       field: 'image_url',
       type: DataTypes.STRING(500),

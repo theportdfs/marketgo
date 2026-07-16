@@ -12,6 +12,8 @@ const storesRoutes = require('./modules/stores/stores.routes');
 const reviewsRoutes = require('./modules/reviews/reviews.routes');
 const ordersRoutes = require('./modules/orders/orders.routes');
 const webhooksRoutes = require('./modules/webhooks/webhooks.routes');
+const bannersRoutes = require('./modules/banners/banners.routes');
+const bundlesRoutes = require('./modules/bundles/bundles.routes');
 
 const app = express();
 
@@ -31,6 +33,8 @@ app.use('/api/stores', storesRoutes);
 app.use('/api/reviews', reviewsRoutes);
 app.use('/api/orders', ordersRoutes);
 app.use('/api/webhooks', webhooksRoutes);
+app.use('/api/banners', bannersRoutes);
+app.use('/api/bundles', bundlesRoutes);
 
 app.use(errorHandler);
 

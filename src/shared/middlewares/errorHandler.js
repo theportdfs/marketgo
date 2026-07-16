@@ -5,7 +5,8 @@ function errorHandler(error, req, res, next) {
 
   res.status(status).json({
     message: message,
-    error: message
+    error: message,
+    ...(error.code && { code: error.code })
   });
 }
 

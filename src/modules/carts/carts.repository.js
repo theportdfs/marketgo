@@ -1,5 +1,5 @@
 const { sequelize } = require('../../config/database');
-const { Cart, CartItem, Product, Coupon, Order } = require('../../database/models');
+const { Cart, CartItem, Product, StoreProduct, Coupon, Order } = require('../../database/models');
 const ordersRepository = require('../orders/orders.repository');
 
 function calculateTotals(items, coupon) {
@@ -111,12 +111,31 @@ async function addItem(cartId, payload, currentUser) {
       throw error;
     }
 
+    let storeProductPrice = 0;
+    let storeProduct = null;
+    if (cart.storeId) {
+      storeProduct = await StoreProduct.findOne({
+        where: { storeId: cart.storeId, productId: product.id },
+        transaction
+      });
+      if (storeProduct) {
+        storeProductPrice = storeProduct.price;
+      }
+    }
+
     const quantity = Number(payload.quantity || 1);
-    const unitPrice = Number(payload.unitPrice || product.price);
+    const unitPrice = Number(payload.unitPrice || storeProductPrice);
     const existingItem = await CartItem.findOne({
       where: { cartId, productId: payload.productId },
       transaction
     });
+
+    const totalRequested = existingItem ? existingItem.quantity + quantity : quantity;
+    if (storeProduct && storeProduct.stock < totalRequested) {
+      const error = new Error(`No hay stock suficiente para ${product.name}`);
+      error.status = 400;
+      throw error;
+    }
 
     if (existingItem) {
       existingItem.quantity += quantity;
@@ -187,6 +206,18 @@ async function updateItem(cartId, productId, payload, currentUser) {
       const error = new Error('La cantidad debe ser mayor a cero');
       error.status = 400;
       throw error;
+    }
+
+    if (cart.storeId) {
+      const storeProduct = await StoreProduct.findOne({
+        where: { storeId: cart.storeId, productId },
+        transaction
+      });
+      if (storeProduct && storeProduct.stock < quantity) {
+        const error = new Error(`No hay stock suficiente para esta cantidad`);
+        error.status = 400;
+        throw error;
+      }
     }
 
     item.quantity = quantity;

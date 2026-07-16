@@ -133,6 +133,13 @@ async function getExpiringBatches(userId) {
   return catalogRepository.getExpiringBatches(store.id, 7);
 }
 
+async function getLowStockAlerts(userId) {
+  const store = await storesRepository.getByMerchantId(userId);
+  if (!store) throw new Error('No tienes una tienda asignada');
+
+  return catalogRepository.getLowStockAlerts(store.id, store.lowStockThreshold || 5);
+}
+
 async function setBatchSale(userId, batchId, salePrice) {
   const store = await storesRepository.getByMerchantId(userId);
   if (!store) throw new Error('No tienes una tienda asignada');
@@ -166,6 +173,7 @@ module.exports = {
   removeStoreProduct,
   addBatch,
   getExpiringBatches,
+  getLowStockAlerts,
   setBatchSale,
   importCatalog
 };

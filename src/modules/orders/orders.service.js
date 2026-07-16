@@ -26,6 +26,10 @@ async function getCustomerOrders(userId) {
   return ordersRepository.getCustomerOrders(userId);
 }
 
+async function getActiveCustomerOrder(userId) {
+  return ordersRepository.getActiveCustomerOrder(userId);
+}
+
 async function updateOrderStatus(merchantId, orderId, status) {
   const store = await storesRepository.getByMerchantId(merchantId);
   if (!store) {
@@ -65,6 +69,7 @@ module.exports = {
   createOrder,
   getStoreOrders,
   getCustomerOrders,
+  getActiveCustomerOrder,
   updateOrderStatus,
   getStoreStats
 };

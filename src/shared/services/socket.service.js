@@ -62,9 +62,17 @@ function emitOrderStatusUpdated(storeId, orderId, status) {
   }
 }
 
+function emitNewOrder(storeId, order) {
+  if (io) {
+    const room = `store:${storeId}`;
+    io.to(room).emit('new_order', order);
+  }
+}
+
 module.exports = {
   init,
   getIO,
   emitStockUpdate,
-  emitOrderStatusUpdated
+  emitOrderStatusUpdated,
+  emitNewOrder
 };
