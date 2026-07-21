@@ -61,11 +61,21 @@ function me(req, res) {
   });
 }
 
+async function handleNewPassword(req, res, next) {
+  try {
+    const result = await authService.handleNewPassword(req.body);
+    res.json(result);
+  } catch (error) {
+    next(error);
+  }
+}
+
 module.exports = {
   register,
   createMerchant,
   login,
   confirm,
   resend,
-  me
+  me,
+  handleNewPassword
 };

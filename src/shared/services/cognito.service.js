@@ -1,4 +1,4 @@
-const { CognitoIdentityProviderClient, SignUpCommand, InitiateAuthCommand, ConfirmSignUpCommand, ForgotPasswordCommand, ConfirmForgotPasswordCommand, ChangePasswordCommand, ResendConfirmationCodeCommand, GlobalSignOutCommand } = require('@aws-sdk/client-cognito-identity-provider');
+const { CognitoIdentityProviderClient, SignUpCommand, InitiateAuthCommand, ConfirmSignUpCommand, ForgotPasswordCommand, ConfirmForgotPasswordCommand, ChangePasswordCommand, ResendConfirmationCodeCommand, GlobalSignOutCommand, AdminCreateUserCommand, RespondToAuthChallengeCommand } = require('@aws-sdk/client-cognito-identity-provider');
 
 // Configuración inicial del cliente
 const client = new CognitoIdentityProviderClient({ 
@@ -120,6 +120,38 @@ async function globalSignOut(accessToken) {
   return await client.send(command);
 }
 
+/**
+ * Crea un usuario desde el panel de administración (Envía correo con contraseña temporal).
+ */
+async function adminCreateUser(email, attributes = []) {
+  const command = new AdminCreateUserCommand({
+    UserPoolId: process.env.COGNITO_USER_POOL_ID,
+    Username: email,
+    UserAttributes: [
+      ...attributes,
+      { Name: 'email_verified', Value: 'true' }
+    ],
+    DesiredDeliveryMediums: ['EMAIL']
+  });
+  return await client.send(command);
+}
+
+/**
+ * Responde al reto de NEW_PASSWORD_REQUIRED que pide AWS la primera vez.
+ */
+async function respondToNewPasswordChallenge(email, newPassword, session) {
+  const command = new RespondToAuthChallengeCommand({
+    ClientId: clientId,
+    ChallengeName: 'NEW_PASSWORD_REQUIRED',
+    Session: session,
+    ChallengeResponses: {
+      USERNAME: email,
+      NEW_PASSWORD: newPassword
+    }
+  });
+  return await client.send(command);
+}
+
 module.exports = {
   signUp,
   confirmSignUp,
@@ -129,5 +161,7 @@ module.exports = {
   forgotPassword,
   confirmForgotPassword,
   changePassword,
-  globalSignOut
+  globalSignOut,
+  adminCreateUser,
+  respondToNewPasswordChallenge
 };

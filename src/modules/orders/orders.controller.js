@@ -9,6 +9,15 @@ async function createOrder(req, res, next) {
   }
 }
 
+async function createPosOrder(req, res, next) {
+  try {
+    const order = await ordersService.createPosOrder(req.body, req.user);
+    res.status(201).json(order);
+  } catch (error) {
+    next(error);
+  }
+}
+
 async function getStoreOrders(req, res, next) {
   try {
     // req.user.id is the merchant ID
@@ -58,11 +67,52 @@ async function getStoreStats(req, res, next) {
   }
 }
 
+async function getOrderChat(req, res, next) {
+  try {
+    const messages = await ordersService.getOrderChat(req.params.id, req.user);
+    res.json(messages);
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function sendOrderMessage(req, res, next) {
+  try {
+    const message = await ordersService.sendOrderMessage(req.params.id, req.body.message, req.user);
+    res.status(201).json(message);
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function addOrderItem(req, res, next) {
+  try {
+    const order = await ordersService.addOrderItem(req.params.id, req.body, req.user);
+    res.json(order);
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function getActiveChats(req, res, next) {
+  try {
+    const chats = await ordersService.getActiveChats(req.user);
+    res.json(chats);
+  } catch (error) {
+    next(error);
+  }
+}
+
 module.exports = {
   createOrder,
+  createPosOrder,
   getStoreOrders,
   getCustomerOrders,
   getActiveCustomerOrder,
   updateOrderStatus,
-  getStoreStats
+  getStoreStats,
+  getOrderChat,
+  sendOrderMessage,
+  addOrderItem,
+  getActiveChats
 };

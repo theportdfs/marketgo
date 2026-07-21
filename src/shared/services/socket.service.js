@@ -27,6 +27,30 @@ function init(server) {
       console.log(`Socket ${socket.id} left room ${room}`);
     });
 
+    socket.on('join_order', (orderId) => {
+      const room = `order:${orderId}`;
+      socket.join(room);
+      console.log(`Socket ${socket.id} joined room ${room}`);
+    });
+
+    socket.on('leave_order', (orderId) => {
+      const room = `order:${orderId}`;
+      socket.leave(room);
+      console.log(`Socket ${socket.id} left room ${room}`);
+    });
+
+    socket.on('join_user', (userId) => {
+      const room = `user:${userId}`;
+      socket.join(room);
+      console.log(`Socket ${socket.id} joined room ${room}`);
+    });
+
+    socket.on('leave_user', (userId) => {
+      const room = `user:${userId}`;
+      socket.leave(room);
+      console.log(`Socket ${socket.id} left room ${room}`);
+    });
+
     socket.on('disconnect', () => {
       console.log(`Socket disconnected: ${socket.id}`);
     });

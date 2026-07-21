@@ -4,8 +4,8 @@ const storesRepository = require('../stores/stores.repository');
 const socketService = require('../../shared/services/socket.service');
 
 // --- MASTER CATALOG ---
-async function listMaster() {
-  return catalogRepository.listMaster();
+async function listMaster(role = 'merchant') {
+  return catalogRepository.listMaster(role);
 }
 
 async function createMaster(data) {
@@ -14,6 +14,10 @@ async function createMaster(data) {
 
 async function updateMaster(id, data) {
   return catalogRepository.updateMaster(id, data);
+}
+
+async function approveToGlobal(productId) {
+  return catalogRepository.approveToGlobal(productId);
 }
 
 async function createCustomProduct(userId, data) {
@@ -42,8 +46,15 @@ async function createCustomProduct(userId, data) {
     storeId: store.id,
     productId: newProduct.id,
     price: data.price,
-    stock: data.stock || 0
+    stock: data.isLot ? 0 : (data.stock || 0)
   });
+
+  if (data.isLot && data.expirationDate) {
+    await catalogRepository.addBatch(storeProduct.id, {
+      quantity: data.stock || 0,
+      expirationDate: data.expirationDate
+    });
+  }
 
   socketService.emitStockUpdate(store.id, newProduct.id, 'added');
   
@@ -175,5 +186,6 @@ module.exports = {
   getExpiringBatches,
   getLowStockAlerts,
   setBatchSale,
-  importCatalog
+  importCatalog,
+  approveToGlobal
 };

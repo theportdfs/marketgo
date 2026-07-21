@@ -2,8 +2,25 @@ const { Product, StoreProduct, ProductBatch } = require('../../database/models')
 const { Op } = require('sequelize');
 
 // --- MASTER CATALOG ---
-async function listMaster() {
-  return Product.findAll({ order: [['name', 'ASC']] });
+async function listMaster(role = 'merchant') {
+  if (role === 'admin') {
+    const { Store } = require('../../database/models');
+    return Product.findAll({
+      order: [['name', 'ASC']],
+      include: [{ model: Store, as: 'creatorStore', attributes: ['id', 'name'] }]
+    });
+  } else {
+    return Product.findAll({
+      where: { storeId: null },
+      order: [['name', 'ASC']]
+    });
+  }
+}
+
+async function approveToGlobal(productId) {
+  const product = await Product.findByPk(productId);
+  if (!product) throw new Error('Producto no encontrado');
+  return product.update({ storeId: null });
 }
 
 async function createMaster(data) {
@@ -129,5 +146,6 @@ module.exports = {
   getExpiringBatches,
   getLowStockAlerts,
   setBatchSale,
-  bulkUpsert
+  bulkUpsert,
+  approveToGlobal
 };

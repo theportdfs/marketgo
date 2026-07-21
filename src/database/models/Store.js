@@ -59,6 +59,15 @@ Store.init(
       type: DataTypes.STRING(50),
       allowNull: true
     },
+    logoUrl: {
+      field: 'logo_url',
+      type: DataTypes.STRING(500),
+      allowNull: true
+    },
+    photos: {
+      type: DataTypes.JSON,
+      allowNull: true
+    },
     openingHours: {
       field: 'opening_hours',
       type: DataTypes.TEXT,

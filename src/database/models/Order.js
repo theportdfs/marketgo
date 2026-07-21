@@ -8,7 +8,12 @@ Order.init(
     userId: {
       field: 'user_id',
       type: DataTypes.INTEGER,
-      allowNull: false
+      allowNull: true
+    },
+    type: {
+      type: DataTypes.ENUM('online', 'pos'),
+      allowNull: false,
+      defaultValue: 'online'
     },
     storeId: {
       field: 'store_id',

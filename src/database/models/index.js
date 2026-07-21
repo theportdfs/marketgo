@@ -14,6 +14,8 @@ const ProductBatch = require('./ProductBatch');
 const StoreBundle = require('./StoreBundle');
 const StoreBundleItem = require('./StoreBundleItem');
 const StoreGlobalBundleParticipation = require('./StoreGlobalBundleParticipation');
+const Notification = require('./Notification');
+const OrderMessage = require('./OrderMessage');
 
 User.hasMany(Order, { foreignKey: 'user_id', as: 'orders' });
 Order.belongsTo(User, { foreignKey: 'user_id', as: 'user' });
@@ -45,6 +47,9 @@ Order.belongsTo(Store, { foreignKey: 'store_id', as: 'store' });
 Store.hasMany(StoreProduct, { foreignKey: 'store_id', as: 'storeProducts' });
 StoreProduct.belongsTo(Store, { foreignKey: 'store_id', as: 'store' });
 
+Product.belongsTo(Store, { foreignKey: 'store_id', as: 'creatorStore' });
+Store.hasMany(Product, { foreignKey: 'store_id', as: 'customProducts' });
+
 Product.hasMany(StoreProduct, { foreignKey: 'product_id', as: 'storeProducts' });
 StoreProduct.belongsTo(Product, { foreignKey: 'product_id', as: 'product' });
 
@@ -68,6 +73,15 @@ OrderItem.belongsTo(Product, { foreignKey: 'product_id', as: 'product' });
 
 Order.belongsTo(Coupon, { foreignKey: 'coupon_id', as: 'coupon' });
 Coupon.hasMany(Order, { foreignKey: 'coupon_id', as: 'orders' });
+
+Order.hasMany(OrderMessage, { foreignKey: 'order_id', as: 'messages' });
+OrderMessage.belongsTo(Order, { foreignKey: 'order_id', as: 'order' });
+
+Store.hasMany(Notification, { foreignKey: 'store_id', as: 'notifications' });
+Notification.belongsTo(Store, { foreignKey: 'store_id', as: 'store' });
+
+User.hasMany(Notification, { foreignKey: 'user_id', as: 'notifications' });
+Notification.belongsTo(User, { foreignKey: 'user_id', as: 'user' });
 
 Order.belongsTo(Cart, { foreignKey: 'cart_id', as: 'cart' });
 Cart.hasOne(Order, { foreignKey: 'cart_id', as: 'order' });
@@ -108,5 +122,7 @@ module.exports = {
   Banner,
   StoreBundle,
   StoreBundleItem,
-  StoreGlobalBundleParticipation
+  StoreGlobalBundleParticipation,
+  Notification,
+  OrderMessage
 };

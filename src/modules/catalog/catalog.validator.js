@@ -19,7 +19,9 @@ const createCustomProductSchema = Joi.object({
   description: Joi.string().trim().optional().allow('', null),
   imageUrl: Joi.string().uri().optional().allow('', null),
   price: Joi.number().min(0).required(),
-  stock: Joi.number().integer().min(0).optional().default(0)
+  stock: Joi.number().integer().min(0).optional().default(0),
+  isLot: Joi.boolean().optional().default(false),
+  expirationDate: Joi.date().iso().optional().allow(null)
 });
 
 const addStoreProductSchema = Joi.object({

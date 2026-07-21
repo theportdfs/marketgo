@@ -14,6 +14,7 @@ const ordersRoutes = require('./modules/orders/orders.routes');
 const webhooksRoutes = require('./modules/webhooks/webhooks.routes');
 const bannersRoutes = require('./modules/banners/banners.routes');
 const bundlesRoutes = require('./modules/bundles/bundles.routes');
+const uploadsRoutes = require('./modules/uploads/uploads.routes');
 
 const app = express();
 
@@ -35,6 +36,7 @@ app.use('/api/orders', ordersRoutes);
 app.use('/api/webhooks', webhooksRoutes);
 app.use('/api/banners', bannersRoutes);
 app.use('/api/bundles', bundlesRoutes);
+app.use('/api/uploads', uploadsRoutes);
 
 app.use(errorHandler);
 

@@ -1,5 +1,5 @@
 const { sequelize } = require('../../config/database');
-const { Order, OrderItem, StoreProduct, ProductBatch } = require('../../database/models');
+const { Order, OrderItem, StoreProduct, ProductBatch, OrderMessage, Store, Product } = require('../../database/models');
 const socketService = require('../../shared/services/socket.service');
 
 function generateOrderNumber() {
@@ -18,11 +18,12 @@ async function create(payload, options = {}) {
     }
 
     const orderData = {
-      userId: payload.userId,
+      userId: payload.userId || null,
       storeId: payload.storeId || null,
       couponId: payload.couponId || null,
       cartId: payload.cartId || null,
       orderNumber: payload.orderNumber || generateOrderNumber(),
+      type: payload.type || 'online',
       status: payload.status || 'pending',
       fulfillmentType: payload.fulfillmentType,
       subtotal: payload.subtotal || 0,
@@ -238,11 +239,197 @@ async function getStoreStats(storeId) {
   };
 }
 
+async function getOrderChat(orderId, user) {
+  const order = await Order.findByPk(orderId, {
+    include: [{ model: Store, as: 'store' }]
+  });
+  if (!order) throw new Error('Pedido no encontrado');
+
+  if (order.userId !== user.id && order.store?.merchantId !== user.id) {
+    throw new Error('No autorizado');
+  }
+
+  return OrderMessage.findAll({
+    where: { orderId },
+    order: [['createdAt', 'ASC']]
+  });
+}
+
+async function sendOrderMessage(orderId, text, user, isSystem = false) {
+  const order = await Order.findByPk(orderId, {
+    include: [{ model: Store, as: 'store' }]
+  });
+  if (!order) throw new Error('Pedido no encontrado');
+
+  let senderType = 'customer';
+  if (order.store?.merchantId === user.id) senderType = 'merchant';
+  else if (order.userId !== user.id) throw new Error('No autorizado');
+
+  const message = await OrderMessage.create({
+    orderId,
+    senderType,
+    message: text,
+    isSystem
+  });
+
+  if (socketService.getIO) {
+    try {
+      const io = socketService.getIO();
+      const messageData = message.toJSON ? message.toJSON() : message;
+      io.to(`order:${orderId}`).emit('chat_message', messageData);
+      io.to(`store:${order.storeId}`).emit('chat_message', messageData);
+      io.to(`user:${order.userId}`).emit('chat_message', messageData);
+      if (order.store?.merchantId) {
+        io.to(`user:${order.store.merchantId}`).emit('chat_message', messageData);
+      }
+    } catch (e) {
+      console.log('Socket no inicializado', e.message);
+    }
+  }
+
+  return message;
+}
+
+async function addOrderItem(orderId, payload, user) {
+  const transaction = await sequelize.transaction();
+  try {
+    const order = await Order.findByPk(orderId, {
+      include: [
+        { model: Store, as: 'store' },
+        { model: OrderItem, as: 'items' }
+      ],
+      transaction
+    });
+
+    if (!order) throw new Error('Pedido no encontrado');
+    if (order.status === 'delivered' || order.status === 'cancelled') {
+      throw new Error('No se puede modificar un pedido finalizado');
+    }
+
+    // Determine who is editing
+    let editor = 'El cliente';
+    if (order.store?.merchantId === user.id) editor = 'El tendero';
+    else if (order.userId !== user.id) throw new Error('No autorizado');
+
+    const product = await Product.findByPk(payload.productId, { transaction });
+    if (!product) throw new Error('Producto no encontrado');
+
+    const quantity = parseInt(payload.quantity) || 1;
+    const unitPrice = parseFloat(payload.unitPrice) || parseFloat(product.price);
+    const lineTotal = quantity * unitPrice;
+
+    // Create item
+    const newItem = await OrderItem.create({
+      orderId: order.id,
+      productId: product.id,
+      quantity,
+      unitPrice,
+      lineTotal
+    }, { transaction });
+
+    // Update order totals
+    order.subtotal = parseFloat(order.subtotal) + lineTotal;
+    order.total = parseFloat(order.total) + lineTotal;
+    await order.save({ transaction });
+
+    // System Message
+    await OrderMessage.create({
+      orderId,
+      senderType: editor === 'El tendero' ? 'merchant' : 'customer',
+      message: `${editor} añadió ${quantity}x ${product.name} al pedido.`,
+      isSystem: true
+    }, { transaction });
+
+    await transaction.commit();
+
+    const updatedOrder = await Order.findByPk(order.id, {
+      include: [
+        { model: OrderItem, as: 'items', include: [{ model: Product, as: 'product' }] },
+        { model: Store, as: 'store' }
+      ]
+    });
+
+    if (socketService.getIO) {
+      try {
+        const io = socketService.getIO();
+        io.to(`order:${orderId}`).emit('order_updated', updatedOrder);
+        io.to(`store:${order.storeId}`).emit('order_updated', updatedOrder);
+        io.to(`user:${order.userId}`).emit('order_updated', updatedOrder);
+        if (order.store?.merchantId) {
+          io.to(`user:${order.store.merchantId}`).emit('order_updated', updatedOrder);
+        }
+        
+        const chatMsg = { 
+          orderId, 
+          senderType: editor === 'El tendero' ? 'merchant' : 'customer', 
+          message: `${editor} añadió ${quantity}x ${product.name} al pedido.`,
+          isSystem: true,
+          createdAt: new Date()
+        };
+        io.to(`order:${orderId}`).emit('chat_message', chatMsg);
+        io.to(`store:${order.storeId}`).emit('chat_message', chatMsg);
+        io.to(`user:${order.userId}`).emit('chat_message', chatMsg);
+        if (order.store?.merchantId) {
+          io.to(`user:${order.store.merchantId}`).emit('chat_message', chatMsg);
+        }
+      } catch (e) {}
+    }
+
+    return updatedOrder;
+  } catch (error) {
+    await transaction.rollback();
+    throw error;
+  }
+}
+
+async function getActiveChats(user) {
+  const { Op } = require('sequelize');
+  
+  // Find store if user is merchant
+  const store = await Store.findOne({ where: { merchantId: user.id } });
+  
+  const whereClause = {
+    status: {
+      [Op.in]: ['pending', 'confirmed', 'preparing', 'ready_for_pickup', 'out_for_delivery']
+    }
+  };
+
+  // User is either the customer or the merchant
+  if (store) {
+    whereClause[Op.or] = [
+      { storeId: store.id },
+      { userId: user.id }
+    ];
+  } else {
+    whereClause.userId = user.id;
+  }
+
+  const orders = await Order.findAll({
+    where: whereClause,
+    include: [
+      {
+        model: OrderMessage,
+        as: 'messages',
+        required: true // Only return orders that have messages
+      },
+      { model: Store, as: 'store' },
+      { model: OrderItem, as: 'items', include: [{ model: Product, as: 'product' }] }
+    ],
+    order: [['createdAt', 'DESC']]
+  });
+
+  return orders;
+}
+
 module.exports = {
   create,
   getStoreOrders,
   getCustomerOrders,
   getActiveCustomerOrder,
   updateOrderStatus,
-  getStoreStats
+  getStoreStats,
+  getOrderChat,
+  sendOrderMessage,
+  addOrderItem,
+  getActiveChats
 };

@@ -3,7 +3,16 @@ const catalogService = require('./catalog.service');
 // --- MASTER CATALOG ---
 async function listMaster(req, res, next) {
   try {
-    const result = await catalogService.listMaster();
+    const result = await catalogService.listMaster(req.user?.role || 'merchant');
+    res.json(result);
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function approveToGlobal(req, res, next) {
+  try {
+    const result = await catalogService.approveToGlobal(req.params.id);
     res.json(result);
   } catch (error) {
     next(error);
@@ -155,5 +164,6 @@ module.exports = {
   getExpiringBatches,
   getLowStockAlerts,
   setBatchSale,
-  importCatalog
+  importCatalog,
+  approveToGlobal
 };

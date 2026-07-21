@@ -8,6 +8,30 @@ async function createOrder(payload) {
   return ordersRepository.create(payload);
 }
 
+async function createPosOrder(payload, merchantUser) {
+  if (!payload || typeof payload !== 'object') {
+    throw new Error('No se recibió información del pedido');
+  }
+
+  const store = await storesRepository.getByMerchantId(merchantUser.id);
+  if (!store) {
+    throw new Error('No tienes una tienda asignada');
+  }
+
+  // POS orders are immediately delivered and paid in person, and belong to the store
+  const posPayload = {
+    ...payload,
+    storeId: store.id,
+    userId: null,
+    type: 'pos',
+    status: 'delivered',
+    paymentStatus: 'paid',
+    fulfillmentType: 'pickup'
+  };
+
+  return ordersRepository.create(posPayload);
+}
+
 const storesRepository = require('../stores/stores.repository');
 const socketService = require('../../shared/services/socket.service');
 const paymentsService = require('../payments/payments.service');
@@ -65,11 +89,32 @@ async function getStoreStats(merchantId) {
   return ordersRepository.getStoreStats(store.id);
 }
 
+async function getOrderChat(orderId, user) {
+  return ordersRepository.getOrderChat(orderId, user);
+}
+
+async function sendOrderMessage(orderId, text, user) {
+  return ordersRepository.sendOrderMessage(orderId, text, user);
+}
+
+async function addOrderItem(orderId, payload, user) {
+  return ordersRepository.addOrderItem(orderId, payload, user);
+}
+
+async function getActiveChats(user) {
+  return ordersRepository.getActiveChats(user);
+}
+
 module.exports = {
   createOrder,
+  createPosOrder,
   getStoreOrders,
   getCustomerOrders,
   getActiveCustomerOrder,
   updateOrderStatus,
-  getStoreStats
+  getStoreStats,
+  getOrderChat,
+  sendOrderMessage,
+  addOrderItem,
+  getActiveChats
 };

@@ -17,6 +17,7 @@ router.get('/public', catalogController.listPublicMaster);
 router.get('/master', verifyToken, catalogController.listMaster);
 router.post('/master', verifyToken, checkRole('admin'), validateRequest(validators.createMasterSchema), catalogController.createMaster);
 router.put('/master/:id', verifyToken, checkRole('admin'), validateRequest(validators.updateMasterSchema), catalogController.updateMaster);
+router.patch('/master/:id/approve', verifyToken, checkRole('admin'), catalogController.approveToGlobal);
 
 // --- CUSTOM PRODUCTS (Merchant) ---
 router.post('/custom', verifyToken, checkRole('admin', 'merchant'), validateRequest(validators.createCustomProductSchema), catalogController.createCustomProduct);
