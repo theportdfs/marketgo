@@ -24,9 +24,24 @@ User.init(
       allowNull: false
     },
     role: {
-      type: DataTypes.ENUM('customer', 'merchant', 'admin', 'courier'),
+      type: DataTypes.STRING,
       allowNull: false,
       defaultValue: 'customer'
+    },
+    companyId: {
+      field: 'company_id',
+      type: DataTypes.INTEGER,
+      allowNull: true
+    },
+    storeId: {
+      field: 'store_id',
+      type: DataTypes.INTEGER,
+      allowNull: true
+    },
+    cashierTerminal: {
+      field: 'cashier_terminal',
+      type: DataTypes.STRING,
+      allowNull: true
     },
     isActive: {
       field: 'is_active',

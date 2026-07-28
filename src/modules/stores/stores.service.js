@@ -38,7 +38,17 @@ async function getStoreBySlug(slug) {
 }
 
 async function getMyStore(user) {
-  const store = await storesRepository.getByMerchantId(user.id);
+  let store = await storesRepository.getByMerchantId(user.id);
+
+  if (!store && (user.role === 'company_admin' || user.companyId || user.storeId)) {
+    if (user.storeId) {
+      store = await storesRepository.getById(user.storeId);
+    }
+    if (!store && user.companyId) {
+      const { Store } = require('../../database/models');
+      store = await Store.findOne({ where: { companyId: user.companyId } });
+    }
+  }
 
   if (!store) {
     const error = new Error('No tienes una sucursal asignada');

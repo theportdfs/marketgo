@@ -1,6 +1,7 @@
 const { sequelize } = require('../../config/database');
 const { Cart, CartItem, Product, StoreProduct, Coupon, Order } = require('../../database/models');
 const ordersRepository = require('../orders/orders.repository');
+const RESPONSE_CODES = require('../../shared/constants/messages');
 
 function calculateTotals(items, coupon) {
   const subtotal = items.reduce((sum, item) => sum + Number(item.lineTotal), 0);
@@ -307,20 +308,31 @@ async function applyCoupon(cartId, payload, currentUser) {
     });
 
     if (!coupon) {
-      const error = new Error('Cupón inválido');
+      const error = new Error('Cupón inválido o no existente');
       error.status = 404;
+      error.code = RESPONSE_CODES.ERRORS.COUPON_INVALID;
+      throw error;
+    }
+
+    // Security check: If coupon is assigned to a specific user, only that user can apply it!
+    if (coupon.userId && Number(coupon.userId) !== Number(currentUser.id)) {
+      const error = new Error('Este cupón es exclusivo y pertenece a otro usuario');
+      error.status = 403;
+      error.code = RESPONSE_CODES.ERRORS.COUPON_EXCLUSIVE_USER;
       throw error;
     }
 
     if (coupon.storeId && cart.storeId && Number(coupon.storeId) !== Number(cart.storeId)) {
-      const error = new Error('El cupón no aplica para esta sucursal');
+      const error = new Error('El cupón no aplica para esta tienda');
       error.status = 400;
+      error.code = RESPONSE_CODES.ERRORS.COUPON_WRONG_STORE;
       throw error;
     }
 
     if (coupon.usageLimit && Number(coupon.usageCount) >= Number(coupon.usageLimit)) {
       const error = new Error('El cupón ya alcanzó su límite de uso');
       error.status = 400;
+      error.code = RESPONSE_CODES.ERRORS.COUPON_LIMIT_REACHED;
       throw error;
     }
 
@@ -328,12 +340,14 @@ async function applyCoupon(cartId, payload, currentUser) {
     if (coupon.startsAt && now < new Date(coupon.startsAt)) {
       const error = new Error('El cupón todavía no está activo');
       error.status = 400;
+      error.code = RESPONSE_CODES.ERRORS.COUPON_NOT_ACTIVE_YET;
       throw error;
     }
 
     if (coupon.endsAt && now > new Date(coupon.endsAt)) {
       const error = new Error('El cupón ya expiró');
       error.status = 400;
+      error.code = RESPONSE_CODES.ERRORS.COUPON_EXPIRED;
       throw error;
     }
 
@@ -393,6 +407,8 @@ async function checkout(cartId, payload, currentUser) {
         deliveryFee: payload.deliveryFee || 0,
         total: Number(cart.total) + Number(payload.deliveryFee || 0),
         notes: payload.notes || cart.notes,
+        paymentMethod: payload.paymentMethod || 'cash',
+        paymentVoucherUrl: payload.paymentVoucherUrl || null,
         status: 'pending',
         items: cart.items.map((item) => ({
           productId: item.productId,

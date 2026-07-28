@@ -103,6 +103,42 @@ async function getActiveChats(req, res, next) {
   }
 }
 
+async function getFrequentBundle(req, res, next) {
+  try {
+    const bundle = await ordersService.getFrequentBundle(req.user.id);
+    res.json(bundle || null);
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function getCustomerLoyalties(req, res, next) {
+  try {
+    const loyalties = await ordersService.getCustomerLoyalties(req.user.id);
+    res.json(loyalties);
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function proposeAdjustment(req, res, next) {
+  try {
+    const order = await ordersService.proposeAdjustment(req.user.id, req.params.id, req.body);
+    res.json(order);
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function respondAdjustment(req, res, next) {
+  try {
+    const order = await ordersService.respondAdjustment(req.user.id, req.params.id, req.body);
+    res.json(order);
+  } catch (error) {
+    next(error);
+  }
+}
+
 module.exports = {
   createOrder,
   createPosOrder,
@@ -114,5 +150,9 @@ module.exports = {
   getOrderChat,
   sendOrderMessage,
   addOrderItem,
-  getActiveChats
+  getActiveChats,
+  getFrequentBundle,
+  getCustomerLoyalties,
+  proposeAdjustment,
+  respondAdjustment
 };

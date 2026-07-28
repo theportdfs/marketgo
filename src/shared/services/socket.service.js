@@ -93,10 +93,29 @@ function emitNewOrder(storeId, order) {
   }
 }
 
+function emitOrderAdjustmentProposed(orderId, userId, storeId, adjustmentData) {
+  if (io) {
+    io.to(`order:${orderId}`).emit('order_adjustment_proposed', { orderId, adjustmentData });
+    if (userId) {
+      io.to(`user:${userId}`).emit('order_adjustment_proposed', { orderId, adjustmentData });
+    }
+    io.to(`store:${storeId}`).emit('order_status_updated', { orderId, status: 'needs_adjustment' });
+  }
+}
+
+function emitOrderAdjustmentResponded(orderId, storeId, response) {
+  if (io) {
+    io.to(`store:${storeId}`).emit('order_adjustment_responded', { orderId, ...response });
+    io.to(`order:${orderId}`).emit('order_adjustment_responded', { orderId, ...response });
+  }
+}
+
 module.exports = {
   init,
   getIO,
   emitStockUpdate,
   emitOrderStatusUpdated,
-  emitNewOrder
+  emitNewOrder,
+  emitOrderAdjustmentProposed,
+  emitOrderAdjustmentResponded
 };

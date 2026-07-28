@@ -51,10 +51,21 @@ async function deactivateCoupon(req, res, next) {
   }
 }
 
+async function getMyAvailableCoupons(req, res, next) {
+  try {
+    const storeId = req.query.storeId ? Number(req.query.storeId) : null;
+    const coupons = await couponsService.getMyAvailableCoupons(req.user.id, storeId);
+    res.json(coupons);
+  } catch (error) {
+    next(error);
+  }
+}
+
 module.exports = {
   listCoupons,
   getCoupon,
   createCoupon,
   updateCoupon,
-  deactivateCoupon
+  deactivateCoupon,
+  getMyAvailableCoupons
 };

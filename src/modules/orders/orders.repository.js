@@ -31,7 +31,10 @@ async function create(payload, options = {}) {
       total: payload.total || 0,
       notes: payload.notes || null,
       paymentMethod: payload.paymentMethod || 'cash',
-      paymentStatus: payload.paymentStatus || 'pending'
+      paymentStatus: payload.paymentStatus || 'pending',
+      cashierId: payload.cashierId || null,
+      cashierTerminal: payload.cashierTerminal || null,
+      paymentVoucherUrl: payload.paymentVoucherUrl || null
     };
 
     const order = await Order.create(orderData, { transaction });
@@ -99,10 +102,6 @@ async function create(payload, options = {}) {
       }
     }
 
-    if (useOwnTransaction) {
-      await transaction.commit();
-    }
-
     const completeOrder = await Order.findByPk(order.id, {
       include: [
         { model: OrderItem, as: 'items' },
@@ -110,6 +109,10 @@ async function create(payload, options = {}) {
       ],
       transaction
     });
+
+    if (useOwnTransaction) {
+      await transaction.commit();
+    }
 
     if (socketService.emitNewOrder && payload.storeId) {
       // Emit the new order after it's committed
@@ -196,10 +199,17 @@ async function updateOrderStatus(orderId, status, storeId) {
 }
 
 async function getStoreStats(storeId) {
+  const { Op } = require('sequelize');
+  
+  // Obtener pedidos de los últimos 7 días y los entregados en general
+  const sevenDaysAgo = new Date();
+  sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6);
+  sevenDaysAgo.setHours(0, 0, 0, 0);
+
   const orders = await Order.findAll({
     where: { 
       storeId,
-      status: 'delivered' // Only count delivered orders for revenue
+      status: 'delivered' // Solo contamos entregados para los ingresos totales
     },
     include: [
       { 
@@ -211,10 +221,46 @@ async function getStoreStats(storeId) {
   });
 
   let totalRevenue = 0;
+  let posRevenue = 0;
+  let onlineRevenue = 0;
+  
+  let totalOrders = orders.length;
+  let posOrders = 0;
+  let onlineOrders = 0;
+
   const productSales = {};
+  
+  // Timeline para los últimos 7 días
+  const timelineMap = {};
+  for (let i = 0; i < 7; i++) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    const dateStr = d.toISOString().split('T')[0];
+    timelineMap[dateStr] = { date: dateStr, pos: 0, online: 0 };
+  }
 
   orders.forEach(order => {
-    totalRevenue += parseFloat(order.total);
+    const orderTotal = parseFloat(order.total);
+    totalRevenue += orderTotal;
+    
+    if (order.type === 'pos') {
+      posRevenue += orderTotal;
+      posOrders++;
+    } else {
+      onlineRevenue += orderTotal;
+      onlineOrders++;
+    }
+
+    // Agregar a timeline si es de los últimos 7 días
+    const orderDateStr = new Date(order.createdAt).toISOString().split('T')[0];
+    if (timelineMap[orderDateStr]) {
+      if (order.type === 'pos') {
+        timelineMap[orderDateStr].pos += orderTotal;
+      } else {
+        timelineMap[orderDateStr].online += orderTotal;
+      }
+    }
+
     order.items.forEach(item => {
       const pId = item.productId;
       if (!productSales[pId]) {
@@ -230,10 +276,18 @@ async function getStoreStats(storeId) {
   });
 
   const sortedProducts = Object.values(productSales).sort((a, b) => b.quantitySold - a.quantitySold);
+  
+  // Ordenar timeline cronológicamente (de más antiguo a más reciente)
+  const timeline = Object.values(timelineMap).sort((a, b) => new Date(a.date) - new Date(b.date));
 
   return {
-    totalOrders: orders.length,
+    totalOrders,
+    posOrders,
+    onlineOrders,
     totalRevenue,
+    posRevenue,
+    onlineRevenue,
+    timeline,
     topProducts: sortedProducts.slice(0, 5),
     worstProducts: sortedProducts.slice(-5).reverse()
   };
@@ -421,6 +475,262 @@ async function getActiveChats(user) {
   return orders;
 }
 
+async function getFrequentBundle(userId) {
+  const orders = await Order.findAll({
+    where: { userId },
+    include: [
+      {
+        model: OrderItem,
+        as: 'items',
+        include: [{ model: Product, as: 'product' }]
+      },
+      { model: Store, as: 'store' }
+    ],
+    order: [['createdAt', 'DESC']],
+    limit: 30
+  });
+
+  if (!orders || orders.length === 0) return null;
+
+  const currentHour = new Date().getHours();
+  let timeLabel = 'Tu compra de siempre';
+  if (currentHour >= 5 && currentHour < 12) {
+    timeLabel = 'Tu desayuno de siempre 🥐☕';
+  } else if (currentHour >= 12 && currentHour < 18) {
+    timeLabel = 'Tu mecatás / merienda de siempre 🍪🧃';
+  } else {
+    timeLabel = 'Tu antojo de la noche 🍕🌙';
+  }
+
+  // Filter orders by time window if possible (+- 3 hours)
+  const matchingTimeOrders = orders.filter(o => {
+    const orderHour = new Date(o.createdAt).getHours();
+    return Math.abs(orderHour - currentHour) <= 3;
+  });
+
+  const targetOrders = matchingTimeOrders.length > 0 ? matchingTimeOrders : orders;
+
+  // Find most frequent store
+  const storeCounts = {};
+  targetOrders.forEach(o => {
+    if (o.storeId) {
+      storeCounts[o.storeId] = (storeCounts[o.storeId] || 0) + 1;
+    }
+  });
+
+  let topStoreId = null;
+  let maxStoreCount = 0;
+  for (const sId in storeCounts) {
+    if (storeCounts[sId] > maxStoreCount) {
+      maxStoreCount = storeCounts[sId];
+      topStoreId = parseInt(sId);
+    }
+  }
+
+  if (!topStoreId) return null;
+
+  // Get orders from top store
+  const storeOrders = targetOrders.filter(o => o.storeId === topStoreId);
+  const store = storeOrders[0].store;
+
+  // Count product frequency
+  const productMap = {};
+  storeOrders.forEach(o => {
+    o.items.forEach(item => {
+      if (item.product) {
+        const pId = item.productId;
+        if (!productMap[pId]) {
+          const rawProd = item.product.toJSON ? item.product.toJSON() : item.product;
+          productMap[pId] = {
+            product: {
+              ...rawProd,
+              price: item.unitPrice || rawProd.price || 0
+            },
+            count: 0,
+            quantitySum: 0
+          };
+        }
+        productMap[pId].count += 1;
+        productMap[pId].quantitySum += item.quantity;
+      }
+    });
+  });
+
+  const sortedProducts = Object.values(productMap).sort((a, b) => b.count - a.count);
+  const topBundleProducts = sortedProducts.slice(0, 3).map(p => ({
+    product: p.product,
+    quantity: Math.max(1, Math.round(p.quantitySum / p.count))
+  }));
+
+  if (topBundleProducts.length === 0) return null;
+
+  return {
+    store,
+    label: timeLabel,
+    items: topBundleProducts
+  };
+}
+
+async function getCustomerLoyalties(userId) {
+  const { CustomerLoyalty, Store } = require('../../database/models');
+  return CustomerLoyalty.findAll({
+    where: { userId },
+    include: [{ model: Store, as: 'store' }]
+  });
+}
+
+async function proposeAdjustment(orderId, storeId, payload) {
+  const order = await Order.findOne({
+    where: { id: orderId, storeId },
+    include: [{ model: OrderItem, as: 'items', include: [{ model: Product, as: 'product' }] }]
+  });
+
+  if (!order) {
+    throw new Error('Pedido no encontrado');
+  }
+
+  const { removedProductId, merchantNote, proposedProduct } = payload;
+
+  const removedItem = order.items.find(i => Number(i.productId) === Number(removedProductId));
+  if (!removedItem) {
+    throw new Error('El producto a retirar no forma parte de la orden');
+  }
+
+  const adjustmentData = {
+    removedProduct: {
+      productId: removedItem.productId,
+      name: removedItem.product?.name || 'Producto',
+      quantity: removedItem.quantity,
+      unitPrice: Number(removedItem.unitPrice),
+      lineTotal: Number(removedItem.lineTotal)
+    },
+    merchantNote: merchantNote || 'El producto seleccionado no cuenta con stock disponible en tienda.',
+    proposedProduct: proposedProduct ? {
+      productId: proposedProduct.productId,
+      name: proposedProduct.name,
+      price: Number(proposedProduct.price),
+      quantity: proposedProduct.quantity || 1,
+      lineTotal: Number(proposedProduct.price) * (proposedProduct.quantity || 1)
+    } : null,
+    createdAt: new Date().toISOString()
+  };
+
+  order.status = 'preparing';
+  order.adjustmentStatus = 'pending_customer';
+  order.adjustmentData = adjustmentData;
+  await order.save();
+
+  if (socketService.emitOrderAdjustmentProposed) {
+    socketService.emitOrderAdjustmentProposed(order.id, order.userId, order.storeId, adjustmentData);
+  }
+
+  return order;
+}
+
+async function respondAdjustment(orderId, userId, payload) {
+  const transaction = await sequelize.transaction();
+
+  try {
+    const order = await Order.findOne({
+      where: { id: orderId, userId },
+      include: [{ model: OrderItem, as: 'items' }],
+      transaction
+    });
+
+    if (!order) {
+      throw new Error('Pedido no encontrado o no pertenece al usuario');
+    }
+
+    if (!['pending_customer', 'customer_replied'].includes(order.adjustmentStatus) || !order.adjustmentData) {
+      throw new Error('El pedido no requiere reajuste o ya fue procesado');
+    }
+
+    const { action, customProduct, customerNote } = payload;
+    const adjData = typeof order.adjustmentData === 'string' ? JSON.parse(order.adjustmentData) : order.adjustmentData;
+    const removedProdId = adjData.removedProduct?.productId;
+
+    if (action === 'send_note') {
+      adjData.customerNote = customerNote || 'El cliente ha enviado un mensaje sobre el reajuste.';
+      order.adjustmentData = adjData;
+      order.adjustmentStatus = 'customer_replied';
+      await order.save({ transaction });
+      await transaction.commit();
+
+      if (socketService.emitOrderAdjustmentResponded) {
+        socketService.emitOrderAdjustmentResponded(order.id, order.storeId, {
+          action: 'send_note',
+          customerNote,
+          adjustmentStatus: 'customer_replied'
+        });
+      }
+      return order;
+    }
+
+    // Process item replacement / removal
+    if (removedProdId) {
+      await OrderItem.destroy({
+        where: { orderId: order.id, productId: removedProdId },
+        transaction
+      });
+    }
+
+    let addedItemInfo = null;
+
+    if (action === 'accept_suggestion' && adjData.proposedProduct) {
+      const prop = adjData.proposedProduct;
+      await OrderItem.create({
+        orderId: order.id,
+        productId: prop.productId,
+        quantity: prop.quantity || 1,
+        unitPrice: prop.price,
+        lineTotal: prop.lineTotal || (prop.price * (prop.quantity || 1))
+      }, { transaction });
+      addedItemInfo = prop;
+    } else if (action === 'choose_custom' && customProduct) {
+      const lineTotal = Number(customProduct.price) * (customProduct.quantity || 1);
+      await OrderItem.create({
+        orderId: order.id,
+        productId: customProduct.productId,
+        quantity: customProduct.quantity || 1,
+        unitPrice: customProduct.price,
+        lineTotal
+      }, { transaction });
+      addedItemInfo = { ...customProduct, lineTotal };
+      adjData.customerSelection = customProduct;
+    }
+
+    // Recalculate remaining OrderItems
+    const remainingItems = await OrderItem.findAll({ where: { orderId: order.id }, transaction });
+    let newSubtotal = 0;
+    remainingItems.forEach(item => {
+      newSubtotal += Number(item.lineTotal || 0);
+    });
+
+    order.subtotal = newSubtotal;
+    order.total = newSubtotal + Number(order.deliveryFee || 0);
+    order.status = 'preparing';
+    order.adjustmentStatus = action === 'reject_no_replacement' ? 'rejected' : 'accepted';
+    order.adjustmentData = adjData;
+
+    await order.save({ transaction });
+    await transaction.commit();
+
+    if (socketService.emitOrderAdjustmentResponded) {
+      socketService.emitOrderAdjustmentResponded(order.id, order.storeId, {
+        action,
+        adjustmentStatus: order.adjustmentStatus,
+        newTotal: order.total,
+        addedItem: addedItemInfo
+      });
+    }
+
+    return order;
+  } catch (error) {
+    await transaction.rollback();
+    throw error;
+  }
+}
+
 module.exports = {
   create,
   getStoreOrders,
@@ -431,5 +741,9 @@ module.exports = {
   getOrderChat,
   sendOrderMessage,
   addOrderItem,
-  getActiveChats
+  getActiveChats,
+  getFrequentBundle,
+  getCustomerLoyalties,
+  proposeAdjustment,
+  respondAdjustment
 };

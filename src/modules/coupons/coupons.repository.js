@@ -51,10 +51,48 @@ async function deactivate(id) {
   return update(id, { isActive: false });
 }
 
+async function getMyAvailableCoupons(userId, storeId) {
+  const { Op } = require('sequelize');
+  const now = new Date();
+
+  const whereClause = {
+    isActive: true,
+    [Op.and]: [
+      {
+        [Op.or]: [
+          { userId: userId },
+          { userId: null }
+        ]
+      },
+      {
+        [Op.or]: [
+          { storeId: storeId },
+          { storeId: null }
+        ]
+      },
+      {
+        [Op.or]: [
+          { endsAt: null },
+          { endsAt: { [Op.gt]: now } }
+        ]
+      }
+    ]
+  };
+
+  const coupons = await Coupon.findAll({
+    where: whereClause,
+    order: [['createdAt', 'DESC']]
+  });
+
+  // Filter out coupons where usage limit is reached
+  return coupons.filter(c => !c.usageLimit || c.usageCount < c.usageLimit);
+}
+
 module.exports = {
   list,
   getById,
   create,
   update,
-  deactivate
+  deactivate,
+  getMyAvailableCoupons
 };

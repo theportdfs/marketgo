@@ -6,11 +6,13 @@ const {
   getCoupon,
   createCoupon,
   updateCoupon,
-  deactivateCoupon
+  deactivateCoupon,
+  getMyAvailableCoupons
 } = require('./coupons.controller');
 
 const router = Router();
 
+router.get('/my-available', verifyToken, getMyAvailableCoupons);
 router.get('/', listCoupons);
 router.get('/:id', getCoupon);
 router.post('/', verifyToken, checkRole('admin', 'merchant'), createCoupon);

@@ -37,15 +37,7 @@ Order.init(
       unique: true
     },
     status: {
-      type: DataTypes.ENUM(
-        'pending',
-        'confirmed',
-        'preparing',
-        'ready_for_pickup',
-        'out_for_delivery',
-        'delivered',
-        'cancelled'
-      ),
+      type: DataTypes.STRING,
       allowNull: false,
       defaultValue: 'pending'
     },
@@ -85,6 +77,32 @@ Order.init(
       type: DataTypes.STRING,
       allowNull: false,
       defaultValue: 'pending'
+    },
+    adjustmentData: {
+      field: 'adjustment_data',
+      type: DataTypes.JSON,
+      allowNull: true
+    },
+    adjustmentStatus: {
+      field: 'adjustment_status',
+      type: DataTypes.STRING,
+      allowNull: false,
+      defaultValue: 'none'
+    },
+    cashierId: {
+      field: 'cashier_id',
+      type: DataTypes.INTEGER,
+      allowNull: true
+    },
+    cashierTerminal: {
+      field: 'cashier_terminal',
+      type: DataTypes.STRING,
+      allowNull: true
+    },
+    paymentVoucherUrl: {
+      field: 'payment_voucher_url',
+      type: DataTypes.STRING(500),
+      allowNull: true
     }
   },
   {

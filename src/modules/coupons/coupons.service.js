@@ -24,10 +24,15 @@ async function deactivateCoupon(id) {
   return couponsRepository.deactivate(id);
 }
 
+async function getMyAvailableCoupons(userId, storeId) {
+  return couponsRepository.getMyAvailableCoupons(userId, storeId);
+}
+
 module.exports = {
   listCoupons,
   getCoupon,
   createCoupon,
   updateCoupon,
-  deactivateCoupon
+  deactivateCoupon,
+  getMyAvailableCoupons
 };

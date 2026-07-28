@@ -13,15 +13,26 @@ async function createPosOrder(payload, merchantUser) {
     throw new Error('No se recibió información del pedido');
   }
 
-  const store = await storesRepository.getByMerchantId(merchantUser.id);
-  if (!store) {
-    throw new Error('No tienes una tienda asignada');
+  let storeId = merchantUser.storeId;
+  if (!storeId) {
+    const store = await storesRepository.getByMerchantId(merchantUser.id);
+    if (store) storeId = store.id;
   }
 
-  // POS orders are immediately delivered and paid in person, and belong to the store
+  if (!storeId && payload.storeId) {
+    storeId = payload.storeId;
+  }
+
+  if (!storeId) {
+    throw new Error('No tienes una tienda asignada para realizar ventas POS');
+  }
+
+  // POS orders are immediately delivered and paid in person
   const posPayload = {
     ...payload,
-    storeId: store.id,
+    storeId,
+    cashierId: merchantUser.id,
+    cashierTerminal: merchantUser.cashierTerminal || payload.cashierTerminal || 'Caja 1',
     userId: null,
     type: 'pos',
     status: 'delivered',
@@ -75,7 +86,55 @@ async function updateOrderStatus(merchantId, orderId, status) {
   } else if (status === 'cancelled') {
     await paymentsService.refundPayment(order.id);
   }
-  
+
+  // Loyalty Stamp & Coupon Generation logic
+  const { CustomerLoyalty, Coupon } = require('../../database/models');
+  if (status === 'delivered' && order.userId && store.loyaltyEnabled) {
+    try {
+      const [loyalty] = await CustomerLoyalty.findOrCreate({
+        where: { userId: order.userId, storeId: store.id },
+        defaults: { stampsCount: 0 }
+      });
+      loyalty.stampsCount += 1;
+
+      const threshold = store.loyaltyStampsThreshold || 10;
+      if (loyalty.stampsCount >= threshold) {
+        // Parse discount value from reward description (e.g. "$5.000 de descuento" -> 5000)
+        let discountVal = 5000;
+        const numMatch = (store.loyaltyRewardDescription || '').match(/(\d+[\.\d]*)/g);
+        if (numMatch) {
+          const parsed = parseFloat(numMatch.join('').replace(/\./g, ''));
+          if (!isNaN(parsed) && parsed > 0) discountVal = parsed;
+        }
+
+        const couponCode = `FID-${store.slug.toUpperCase()}-${Math.floor(1000 + Math.random() * 9000)}`;
+
+        await Coupon.create({
+          userId: order.userId,
+          storeId: store.id,
+          code: couponCode,
+          title: `Premio Cuponera: ${store.name}`,
+          description: store.loyaltyRewardDescription || 'Descuento ganado por tu fidelidad',
+          discountType: 'fixed',
+          discountValue: discountVal,
+          minSubtotal: 0,
+          appliesTo: 'order',
+          usageLimit: 1,
+          usageCount: 0,
+          isActive: true
+        });
+
+        // Reset stamps counter and increment rewards claimed
+        loyalty.stampsCount = 0;
+        loyalty.rewardsClaimed = (loyalty.rewardsClaimed || 0) + 1;
+      }
+
+      await loyalty.save();
+    } catch (e) {
+      console.error('Error al actualizar sellos de fidelidad o generar cupón:', e);
+    }
+  }
+
   return order;
 }
 
@@ -105,6 +164,28 @@ async function getActiveChats(user) {
   return ordersRepository.getActiveChats(user);
 }
 
+async function getFrequentBundle(userId) {
+  return ordersRepository.getFrequentBundle(userId);
+}
+
+async function getCustomerLoyalties(userId) {
+  return ordersRepository.getCustomerLoyalties(userId);
+}
+
+async function proposeAdjustment(merchantId, orderId, payload) {
+  const store = await storesRepository.getByMerchantId(merchantId);
+  if (!store) {
+    const error = new Error('No tienes una tienda asignada');
+    error.status = 404;
+    throw error;
+  }
+  return ordersRepository.proposeAdjustment(orderId, store.id, payload);
+}
+
+async function respondAdjustment(userId, orderId, payload) {
+  return ordersRepository.respondAdjustment(orderId, userId, payload);
+}
+
 module.exports = {
   createOrder,
   createPosOrder,
@@ -116,5 +197,9 @@ module.exports = {
   getOrderChat,
   sendOrderMessage,
   addOrderItem,
-  getActiveChats
+  getActiveChats,
+  getFrequentBundle,
+  getCustomerLoyalties,
+  proposeAdjustment,
+  respondAdjustment
 };

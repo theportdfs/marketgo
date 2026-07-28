@@ -10,6 +10,11 @@ Coupon.init(
       type: DataTypes.INTEGER,
       allowNull: true
     },
+    userId: {
+      field: 'user_id',
+      type: DataTypes.INTEGER,
+      allowNull: true
+    },
     productId: {
       field: 'product_id',
       type: DataTypes.INTEGER,

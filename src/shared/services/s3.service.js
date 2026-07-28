@@ -50,6 +50,35 @@ async function generatePresignedUploadUrl(fileName, contentType, folderPath) {
 }
 
 /**
+ * Sube un buffer (archivo en memoria) directamente a S3
+ * @param {Buffer} buffer Contenido del archivo
+ * @param {string} fileName Nombre del archivo (ej: 'factura.pdf')
+ * @param {string} contentType Tipo MIME (ej: 'application/pdf')
+ * @param {string} folderPath Carpeta en S3 (ej: 'invoices/')
+ * @returns {Promise<string>} URL pública del archivo subido
+ */
+async function uploadBufferToS3(buffer, fileName, contentType, folderPath) {
+  if (!BUCKET_NAME) {
+    throw new Error('S3_BUCKET_NAME is not configured in .env');
+  }
+
+  const safeFileName = fileName.replace(/[^a-zA-Z0-9.-]/g, '_');
+  const uniqueKey = `${Date.now()}-${safeFileName}`;
+  const fullKey = `${folderPath}${uniqueKey}`;
+
+  const command = new PutObjectCommand({
+    Bucket: BUCKET_NAME,
+    Key: fullKey,
+    Body: buffer,
+    ContentType: contentType,
+  });
+
+  await s3Client.send(command);
+
+  return `https://${BUCKET_NAME}.s3.${process.env.AWS_REGION || 'us-east-1'}.amazonaws.com/${fullKey}`;
+}
+
+/**
  * Elimina un objeto de S3 a partir de su URL pública
  * @param {string} fileUrl La URL completa del archivo en S3
  */
@@ -76,5 +105,6 @@ async function deleteFileFromS3(fileUrl) {
 
 module.exports = {
   generatePresignedUploadUrl,
+  uploadBufferToS3,
   deleteFileFromS3
 };

@@ -36,6 +36,11 @@ Store.init(
       allowNull: true,
       unique: true
     },
+    companyId: {
+      field: 'company_id',
+      type: DataTypes.INTEGER,
+      allowNull: true
+    },
     postalCode: {
       field: 'postal_code',
       type: DataTypes.STRING(20),
@@ -90,6 +95,39 @@ Store.init(
       type: DataTypes.INTEGER,
       allowNull: false,
       defaultValue: 5
+    },
+    category: {
+      type: DataTypes.STRING(100),
+      allowNull: true,
+      defaultValue: 'Minimercado'
+    },
+    bankInfo: {
+      field: 'bank_info',
+      type: DataTypes.TEXT,
+      allowNull: true
+    },
+    paymentQrUrl: {
+      field: 'payment_qr_url',
+      type: DataTypes.STRING(500),
+      allowNull: true
+    },
+    loyaltyEnabled: {
+      field: 'loyalty_enabled',
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: false
+    },
+    loyaltyStampsThreshold: {
+      field: 'loyalty_stamps_threshold',
+      type: DataTypes.INTEGER,
+      allowNull: false,
+      defaultValue: 10
+    },
+    loyaltyRewardDescription: {
+      field: 'loyalty_reward_description',
+      type: DataTypes.STRING(255),
+      allowNull: true,
+      defaultValue: '$5.000 de descuento'
     }
   },
   {
