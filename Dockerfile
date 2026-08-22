@@ -1,12 +1,21 @@
 FROM node:20-alpine
 
-WORKDIR /usr/src/app
+# Set working directory
+WORKDIR /app
 
+# Copy package files and install production dependencies
 COPY package*.json ./
-RUN npm install
+RUN npm ci --only=production || npm install --production
 
+# Copy application source code
 COPY . .
 
+# Expose port
 EXPOSE 3000
 
-CMD ["npm", "start"]
+# Set environment variable defaults
+ENV NODE_ENV=production
+ENV PORT=3000
+
+# Start server
+CMD ["node", "src/server.js"]
