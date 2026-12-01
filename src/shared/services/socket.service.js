@@ -77,8 +77,9 @@ function emitStockUpdate(storeId, productId, newStock) {
 }
 
 function emitOrderStatusUpdated(storeId, orderId, status) {
-  if (io) {
+  if (io && storeId) {
     const room = `store:${storeId}`;
+    console.log(`[Socket] Emitting order_status_updated to room ${room}: order #${orderId} -> ${status}`);
     io.to(room).emit('order_status_updated', {
       orderId,
       status
@@ -87,9 +88,17 @@ function emitOrderStatusUpdated(storeId, orderId, status) {
 }
 
 function emitNewOrder(storeId, order) {
-  if (io) {
+  if (io && storeId) {
     const room = `store:${storeId}`;
+    console.log(`[Socket] Emitting new_order to room ${room} for order #${order ? (order.orderNumber || order.id) : ''}`);
     io.to(room).emit('new_order', order);
+
+    // Also emit to store slug room if present
+    if (order?.store?.slug && String(order.store.slug) !== String(storeId)) {
+      const slugRoom = `store:${order.store.slug}`;
+      console.log(`[Socket] Also emitting new_order to slug room ${slugRoom}`);
+      io.to(slugRoom).emit('new_order', order);
+    }
   }
 }
 

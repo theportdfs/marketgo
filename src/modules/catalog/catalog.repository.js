@@ -103,17 +103,30 @@ async function getExpiringBatches(storeId, daysThreshold) {
 }
 
 async function getLowStockAlerts(storeId, lowStockThreshold) {
-  return StoreProduct.findAll({
+  const storeProducts = await StoreProduct.findAll({
     where: {
       storeId,
-      stock: {
-        [Op.lte]: lowStockThreshold
-      },
       isActive: true
     },
-    include: [{ model: Product, as: 'product' }],
-    order: [['stock', 'ASC']]
+    include: [
+      { model: Product, as: 'product' },
+      { model: ProductBatch, as: 'batches' }
+    ]
   });
+
+  return storeProducts
+    .map(sp => {
+      const spJson = sp.toJSON();
+      const batchStock = (spJson.batches || []).reduce((sum, b) => sum + (b.quantity || 0), 0);
+      const totalStock = (spJson.stock || 0) + batchStock;
+      return {
+        ...spJson,
+        totalStock,
+        stock: totalStock
+      };
+    })
+    .filter(sp => sp.totalStock <= lowStockThreshold)
+    .sort((a, b) => a.totalStock - b.totalStock);
 }
 
 async function setBatchSale(batchId, storeId, salePrice) {

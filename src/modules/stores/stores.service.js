@@ -59,13 +59,39 @@ async function getMyStore(user) {
   return store;
 }
 
+async function resolveUniqueSlug(rawSlugOrName, excludeStoreId = null) {
+  const baseSlug = generateSlug(rawSlugOrName || '') || 'tienda';
+  const existingStores = await storesRepository.findConflictingSlugs(baseSlug, excludeStoreId);
+  const existingSlugs = new Set(existingStores.map(s => s.slug));
+
+  if (!existingSlugs.has(baseSlug)) {
+    return baseSlug;
+  }
+
+  let counter = 1;
+  while (existingSlugs.has(`${baseSlug}-${counter}`)) {
+    counter++;
+  }
+
+  return `${baseSlug}-${counter}`;
+}
+
+async function suggestSlug(name) {
+  if (!name || !name.trim()) {
+    return { slug: '' };
+  }
+  const slug = await resolveUniqueSlug(name);
+  return { slug };
+}
+
 async function createStore(payload, user) {
   if (!payload || !payload.name || !payload.address) {
     throw new Error('name y address son requeridos');
   }
 
   const data = { ...payload };
-  data.slug = generateSlug(payload.name);
+  data.slug = await resolveUniqueSlug(payload.slug || payload.name);
+
   if (user?.role === 'merchant') {
     const existingStore = await storesRepository.getByMerchantId(user.id);
 
@@ -98,11 +124,49 @@ async function updateStore(id, payload, user) {
     delete data.merchantId;
   }
 
+  if (data.slug) {
+    data.slug = await resolveUniqueSlug(data.slug, id);
+  }
+
   return storesRepository.update(id, data);
 }
 
 async function updateStoreStatus(id, isActive) {
   return storesRepository.updateStatus(id, isActive);
+}
+
+async function generateStoreQr(identifier) {
+  const QRCode = require('qrcode');
+  let store = null;
+  
+  if (/^\d+$/.test(String(identifier))) {
+    store = await storesRepository.getById(identifier);
+  }
+  if (!store) {
+    store = await storesRepository.getBySlug(identifier);
+  }
+
+  if (!store) {
+    const error = new Error('Tienda no encontrada');
+    error.status = 404;
+    throw error;
+  }
+
+  const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:4200';
+  const targetUrl = `${frontendUrl}/tiendas/${store.slug}`;
+
+  const qrBuffer = await QRCode.toBuffer(targetUrl, {
+    errorCorrectionLevel: 'H',
+    type: 'png',
+    margin: 2,
+    width: 600,
+    color: {
+      dark: '#1e1b4b',
+      light: '#ffffff'
+    }
+  });
+
+  return { buffer: qrBuffer, targetUrl, store };
 }
 
 module.exports = {
@@ -114,5 +178,8 @@ module.exports = {
   createStore,
   updateStore,
   updateStoreStatus,
-  getStoreBySlug
+  getStoreBySlug,
+  suggestSlug,
+  resolveUniqueSlug,
+  generateStoreQr
 };

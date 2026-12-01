@@ -96,6 +96,26 @@ async function updateStoreStatus(req, res, next) {
   }
 }
 
+async function suggestSlug(req, res, next) {
+  try {
+    const { name } = req.query;
+    const result = await storesService.suggestSlug(name);
+    res.json(result);
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function getStoreQr(req, res, next) {
+  try {
+    const identifier = req.params.identifier || req.params.id || req.params.slug;
+    const { buffer } = await storesService.generateStoreQr(identifier);
+    res.type('png').send(buffer);
+  } catch (error) {
+    next(error);
+  }
+}
+
 module.exports = {
   listStores,
   listAllAdmin,
@@ -105,5 +125,7 @@ module.exports = {
   createStore,
   updateStore,
   updateStoreStatus,
-  getStoreBySlug
+  getStoreBySlug,
+  suggestSlug,
+  getStoreQr
 };

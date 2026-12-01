@@ -114,16 +114,8 @@ async function create(payload, options = {}) {
       await transaction.commit();
     }
 
-    if (socketService.emitNewOrder && payload.storeId) {
-      // Emit the new order after it's committed
-      // Note: emitNewOrder requires order to be committed, so we might want to do it after commit if useOwnTransaction is true
-      if (useOwnTransaction) {
-        socketService.emitNewOrder(payload.storeId, completeOrder);
-      } else {
-        // If passing transaction, we trust the caller to commit shortly, 
-        // but for safety we can just emit it now.
-        socketService.emitNewOrder(payload.storeId, completeOrder);
-      }
+    if (socketService.emitNewOrder && payload.storeId && useOwnTransaction) {
+      socketService.emitNewOrder(payload.storeId, completeOrder);
     }
 
     return completeOrder;

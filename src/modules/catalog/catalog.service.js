@@ -37,7 +37,7 @@ async function createCustomProduct(userId, data) {
     barcode: data.barcode,
     isCustom: true,
     storeId: store.id,
-    unit: data.unit,
+    unitType: data.unitType || data.unit || 'unit',
     imageUrl: data.imageUrl
   });
 
@@ -89,8 +89,18 @@ async function addStoreProduct(userId, data) {
     error.status = 404;
     throw error;
   }
-  const result = await catalogRepository.addStoreProduct({ ...data, storeId: store.id });
-  socketService.emitStockUpdate(store.id, data.productId, 'added');
+  const productId = data.productId || data.masterProductId;
+  if (!productId) {
+    const error = new Error('productId o masterProductId es requerido');
+    error.status = 400;
+    throw error;
+  }
+  const result = await catalogRepository.addStoreProduct({
+    ...data,
+    productId,
+    storeId: store.id
+  });
+  socketService.emitStockUpdate(store.id, productId, 'added');
   return result;
 }
 

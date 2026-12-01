@@ -73,6 +73,27 @@ async function getByMerchantId(merchantId) {
   });
 }
 
+async function findConflictingSlugs(baseSlug, excludeStoreId = null) {
+  const { Op } = require('sequelize');
+  const where = {
+    slug: {
+      [Op.or]: [
+        baseSlug,
+        { [Op.like]: `${baseSlug}-%` }
+      ]
+    }
+  };
+
+  if (excludeStoreId) {
+    where.id = { [Op.ne]: excludeStoreId };
+  }
+
+  return Store.findAll({
+    where,
+    attributes: ['id', 'slug']
+  });
+}
+
 async function create(payload) {
   return Store.create(payload);
 }
@@ -107,6 +128,7 @@ module.exports = {
   getById,
   getBySlug,
   getByMerchantId,
+  findConflictingSlugs,
   create,
   update,
   updateStatus

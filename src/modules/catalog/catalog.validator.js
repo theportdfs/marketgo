@@ -18,6 +18,8 @@ const createCustomProductSchema = Joi.object({
   barcode: Joi.string().trim().max(50).optional().allow('', null),
   description: Joi.string().trim().optional().allow('', null),
   imageUrl: Joi.string().uri().optional().allow('', null),
+  unit: Joi.string().optional().allow('', null),
+  unitType: Joi.string().optional().allow('', null),
   price: Joi.number().min(0).required(),
   stock: Joi.number().integer().min(0).optional().default(0),
   isLot: Joi.boolean().optional().default(false),
@@ -25,10 +27,11 @@ const createCustomProductSchema = Joi.object({
 });
 
 const addStoreProductSchema = Joi.object({
-  masterProductId: Joi.number().integer().required(),
+  masterProductId: Joi.number().integer().optional(),
+  productId: Joi.number().integer().optional(),
   price: Joi.number().min(0).required(),
   stock: Joi.number().integer().min(0).optional().default(0)
-});
+}).or('masterProductId', 'productId');
 
 const updateStoreProductSchema = Joi.object({
   price: Joi.number().min(0).optional(),

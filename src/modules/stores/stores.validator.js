@@ -2,6 +2,7 @@ const Joi = require('joi');
 
 const createStoreSchema = Joi.object({
   name: Joi.string().trim().min(3).max(100).required(),
+  slug: Joi.string().trim().max(200).optional().allow('', null),
   address: Joi.string().trim().min(5).max(255).required(),
   phone: Joi.string().trim().max(20).optional().allow('', null),
   email: Joi.string().email().optional().allow('', null),
@@ -17,6 +18,7 @@ const createStoreSchema = Joi.object({
 
 const updateStoreSchema = Joi.object({
   name: Joi.string().trim().min(3).max(100).optional(),
+  slug: Joi.string().trim().max(200).optional().allow('', null),
   address: Joi.string().trim().min(5).max(255).optional(),
   phone: Joi.string().trim().max(20).optional().allow('', null),
   email: Joi.string().email().optional().allow('', null),
